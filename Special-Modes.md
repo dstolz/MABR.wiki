@@ -8,7 +8,7 @@ All three live in or beside **Settings ▸ Audio Device (ASIO)…**:
 
 ## 🧪 Testing (loopback, no hardware)
 
-**The default out of the box.** No audio device is opened at all — every played frame is fed straight back as the recorded frame, so the *entire* program runs: scheduling, streaming, sweep extraction, artifact rejection, live plots, file writing. This is how you learn the software, rehearse a protocol at your desk, and how the whole [[Verification Suite|test suite]] runs.
+**The default out of the box.** No audio device is opened at all — every played frame is fed straight back as the recorded frame, so the *entire* program runs: scheduling, streaming, sweep extraction, artifact rejection, live plots, file writing. This is how you learn the software, rehearse a protocol at your desk, and how the whole [[test suite|Verification Suite]] runs.
 
 Because it decides whether anything else in the dialog matters, the checkbox sits at the top and greys out the device, channel, microphone, and Test Device controls beneath it.
 

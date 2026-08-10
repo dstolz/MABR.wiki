@@ -2,7 +2,7 @@
 
 > **Track:** 🧑‍🔬 End user · The decisions that shape a real session — strategies, timing, stopping rules, artifact handling — and what happens when you press Start.
 
-If you have not done the [[Your First Session|walkthrough]] yet, start there; this page goes deeper on each decision.
+If you have not done the [[walkthrough|Your First Session]] yet, start there; this page goes deeper on each decision.
 
 ## Choosing a strategy 🔀
 
@@ -81,7 +81,7 @@ See [[Verification Suite]] for what it measures.
 
 ## During the run ▶️
 
-The [[Viewing Your Data|Live Plot]] shows the newest sweep, the running mean per stimulus, and the correlation bar; the [[Viewing Your Data|Trace Organizer]] gains a stacked trace as each condition lands. The transport:
+The [[Live Plot|Viewing Your Data]] shows the newest sweep, the running mean per stimulus, and the correlation bar; the [[Trace Organizer|Viewing Your Data]] gains a stacked trace as each condition lands. The transport:
 
 | Button | Effect |
 | --- | --- |

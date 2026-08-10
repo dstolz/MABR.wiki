@@ -56,6 +56,6 @@ MABR **does not do offline analysis** either. The `abr_analysis/` pipeline is a 
 
 - **Windows** + MATLAB **R2021b or newer**
 - Signal Processing, Audio, DSP System, and **Parallel Computing** Toolboxes
-- An **ASIO** audio device for real recordings — but the whole program runs hardware-free in [[Special Modes|Testing mode]]
+- An **ASIO** audio device for real recordings — but the whole program runs hardware-free in [[Testing mode|Special Modes]]
 
 Full details: [[Installation]].

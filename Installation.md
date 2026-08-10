@@ -4,7 +4,7 @@
 
 ## What you need
 
-**Windows only.** `MABR.m` warns and returns immediately on any other platform. Real recordings need an **ASIO** audio device (driven through MATLAB's `audioPlayerRecorder`) — but you can install, learn, and test MABR with no hardware at all in [[Special Modes|Testing mode]].
+**Windows only.** `MABR.m` warns and returns immediately on any other platform. Real recordings need an **ASIO** audio device (driven through MATLAB's `audioPlayerRecorder`) — but you can install, learn, and test MABR with no hardware at all in [[Testing mode|Special Modes]].
 
 Checked at startup by `mabr.Config.verifyToolboxes`, which lists anything missing or too old:
 

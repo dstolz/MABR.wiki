@@ -33,7 +33,7 @@ Two processes, two channels between them: **control and state travel as messages
 
 ### MABR does not generate or calibrate stimuli
 
-An external package supplies pre-computed, calibrated waveforms through the [[Stimulus Pipeline|StimulusSet contract]] — a struct array in which each entry is **one presentation** (`signal` + `ID`). This is the single most important boundary in the system: it keeps acoustic calibration — rig-specific, time-varying, needing its own validation — out of the acquisition path entirely.
+An external package supplies pre-computed, calibrated waveforms through the [[StimulusSet contract|Stimulus Pipeline]] — a struct array in which each entry is **one presentation** (`signal` + `ID`). This is the single most important boundary in the system: it keeps acoustic calibration — rig-specific, time-varying, needing its own validation — out of the acquisition path entirely.
 
 **stimgen** fills that role as an optional submodule, but it does not move the boundary — it sits on the far side of it. `mabr.stim.fromStimgen` converts a stimgen bank into the same struct array any other source would supply, and nothing downstream of `StimulusSet` knows which it got. The dependency is optional in both directions: MABR passes its test suite without stimgen, and stimgen has no idea MABR exists.
 

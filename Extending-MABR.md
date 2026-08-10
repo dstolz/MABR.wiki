@@ -123,7 +123,7 @@ A pure function in `+metrics`, following its neighbours' conventions (including 
 run_all_verifications
 ```
 
-If you touched `mabr.data.io`, `verify_data_roundtrip` protects the offline pipeline's file contract — **a failure there is a breaking change, not a test to update**. New behavior deserves a new `verify_*.m`; anything in `tests/` is auto-discovered by the [[Verification Suite|TestRunner]] window, wired into the suite or not.
+If you touched `mabr.data.io`, `verify_data_roundtrip` protects the offline pipeline's file contract — **a failure there is a breaking change, not a test to update**. New behavior deserves a new `verify_*.m`; anything in `tests/` is auto-discovered by the [[TestRunner|Verification Suite]] window, wired into the suite or not.
 
 ---
 

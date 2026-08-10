@@ -90,7 +90,7 @@ Two more notes:
 
 ## Stimulation-only runs: the `.stimlog` 📄
 
-A [[Special Modes|stimulation-only]] session records nothing, so it writes no `.abr` — instead each run produces one **`.stimlog`** (same MAT-file convention): every presentation in play order with stimulus index/ID, polarity, onset sample and time, plus the bank parameters and schedule settings. On a rig where another system does the recording, this is what aligns the two records:
+A [[stimulation-only|Special Modes]] session records nothing, so it writes no `.abr` — instead each run produces one **`.stimlog`** (same MAT-file convention): every presentation in play order with stimulus index/ID, polarity, onset sample and time, plus the bank parameters and schedule settings. On a rig where another system does the recording, this is what aligns the two records:
 
 ```matlab
 s = load('run.stimlog','-mat');
