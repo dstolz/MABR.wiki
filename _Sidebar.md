@@ -24,6 +24,7 @@
 - [🔊 Stimulus Pipeline](Stimulus-Pipeline)
 - [💾 Data Model & File Formats](Data-Model-and-File-Formats)
 - [🧩 Extending MABR](Extending-MABR)
+- [📘 Class Reference](Class-Reference)
 - [✅ Verification Suite](Verification-Suite)
 
 ---
