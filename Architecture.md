@@ -18,7 +18,7 @@ flowchart TB
         LOOP["+acq/worker_loop<br/>owns the audio device"]
     end
 
-    RING[("memory-mapped<br/>ring buffer")]
+    RING["memory-mapped ring buffer<br/>(shared memory)"]
     ANA["abr_analysis/<br/>separate, function-based, unchanged"]
 
     EXT -->|calibrated waveforms| STIM
