@@ -40,7 +40,7 @@ The wiki has two tracks. Pick the one that matches what you are here to do:
 | 🔊 Stimuli: contract, stimgen bridge, scheduling | [[Stimulus Pipeline]] |
 | 💾 Recording → Block → Session → `.abr` | [[Data Model and File Formats]] |
 | 🧩 Custom stimuli, criteria, front ends | [[Extending MABR]] |
-| 📘 Every class, member by member | [[Class Reference|Class-Reference]] |
+| 📘 Every class, member by member | [[Class Reference\|Class-Reference]] |
 | ✅ The hardware-free test suite | [[Verification Suite]] |
 
 ---
