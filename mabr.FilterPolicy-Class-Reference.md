@@ -1,7 +1,7 @@
 # `mabr.FilterPolicy` Class Reference
 
 Member-by-member reference for the digital filter chain MABR applies to everything you
-**look at**: [+mabr/FilterPolicy.m](https://github.com/dstolz/MABR/blob/refactor/%2Bmabr/FilterPolicy.m).
+**look at**: [+mabr/FilterPolicy.m](https://github.com/dstolz/MABR/blob/master/%2Bmabr/FilterPolicy.m).
 
 For the dialog that edits one, see [[Running an Experiment]]; for what the offline pipeline
 does instead, see [[Analyzing Your Data]].
@@ -21,6 +21,8 @@ does instead, see [[Analyzing Your Data]].
 
 ## Class diagram
 
+`$` marks a static member; `<<value>>` a value class, so a method that changes it (`design`) returns a modified copy to reassign.
+
 ```mermaid
 classDiagram
     class FilterPolicy {
@@ -38,6 +40,7 @@ classDiagram
         +DesignRate
         +Enabled
         +Designed
+        +FilterPolicy(hp, lp, notch)
         +isDesignedFor(Fs)
         +design(Fs)
         +apply(x)
@@ -53,8 +56,10 @@ classDiagram
 
     FilterDialog --> FilterPolicy : edits, returns undesigned
     App --> FilterPolicy : owns and persists
-    AcqController --> FilterPolicy : LiveFilter, designed at ADC rate
+    AcqController --> FilterPolicy : Filters, handed to the pipeline
+    Pipeline --> FilterPolicy : LiveFilter, designed at ADC rate
     Recording --> FilterPolicy : Filters, designFilters()
+    compute_loop ..> FilterPolicy : fromStruct(Configure.Filters)
 ```
 
 Three independent sections, applied in order and then run backwards by `filtfilt`:
@@ -124,10 +129,10 @@ Each section switches independently: they are three checkboxes, not one bandpass
 | `design(Fs)` | Build the enabled sections at `Fs`. **Value class — reassign the result** |
 | `apply(x)` | Run the designed chain zero-phase (`filtfilt`), column-wise |
 | `isDesignedFor(Fs)` | Is the cached chain the one this policy asks for, at `Fs`? Lets a caller skip a redesign on every live tick |
-| `response(Fs,n)` | Magnitude **as applied** — `|H|²` in dB — over log-spaced frequencies from 1 Hz to Nyquist |
+| `response(Fs,n)` | `[magDB,f]`: magnitude **as applied** — \|H\|² in dB — at `n` (default `1024`) log-spaced frequencies from 1 Hz to Nyquist. Designs a temporary copy if this one is not designed for `Fs` |
 | `describe()` | One-line caption. A passband reads as one range rather than two independent corners, which is how anyone says it out loud |
 | `sameSettings(other)` | Do two policies ask for the same chain? The cached `Designs` are deliberately ignored — a consequence, not a setting |
-| `validate(Fs)` | `[tf,msg]`: is this chain realizable at `Fs`, and does it leave a passband? |
+| `validate(Fs)` | `[tf,msg]`: is this chain realizable at `Fs`, and does it leave a passband? Checks each corner against Nyquist, high pass below low pass, and the notch band inside `(0, Nyquist)` |
 | `toStruct()` | Plain-struct snapshot for the `.mabrcfg` file. Excludes `Designs`, same reason as `sameSettings` |
 
 ### Two behaviours that are opt-outs, not bugs
@@ -156,16 +161,36 @@ past Nyquist — so the dialog can grey OK out instead of erroring at a user mid
 ## Designing and applying
 
 `designfilt` costs milliseconds, and the live tick runs 20 times a second — so the design
-is cached in the object and the caller keeps a designed copy:
+is cached in the object and each holder keeps its own designed copy:
 
 | Holder | Designed at | When |
 |---|---|---|
-| `AcqController.LiveFilter` | ADC rate (12 kHz) | In `set.Filters`, i.e. once per policy change |
-| `Recording.Filters` | the Recording's own `SampleRate` | On the explicit `designFilters()` call |
+| `mabr.compute.Pipeline.LiveFilter` | ADC rate (`Config.ADCSampleRate`, 12 kHz at the default rate) | In `Pipeline.configure`, i.e. once per policy change — never inside a tick |
+| `Recording.Filters` | the Recording's own `SampleRate` | On the explicit `designFilters()` call (or `withProcessed`, which designs the chain and adopts a trace filtered elsewhere) |
 | `mabr.ui.FilterDialog` | — | Returns the edited policy **undesigned**, so no stale design travels with the object |
 
-Both live and finalized paths therefore run the same chain at the same rate, which is why
-what the operator watches and what a `Block` reports cannot disagree.
+`mabr.ui.AcqController` no longer filters anything itself. Its `set.Filters` calls
+`configure_pipeline`, which hands the policy to its
+[[mabr.compute.Pipeline|mabr.compute.Pipeline-Class-Reference]] and, when compute workers
+are running, broadcasts it to them as `toStruct()` inside `Cmd.Configure` — each worker
+rebuilds it with `fromStruct` and designs its own copy. A plain struct travels because a
+queue message is serialized, and a struct is the form that survives a version change.
+
+Two behaviours of the live holder worth knowing:
+
+- **An unrealizable chain never takes acquisition down.** If `design` throws,
+  `Pipeline` falls back to `mabr.FilterPolicy(false,false,false)` — the trace unfiltered —
+  and logs it. The live view's caption (`LivePlot.setFilterText`) reads the chain the
+  pipeline *actually* designed, so the fallback is visible rather than silent.
+- **Baseline and response are filtered as one segment.** `Pipeline` runs the chain over
+  `[pre post]` together, which doubles the length `filtfilt` has to work with and keeps
+  the edge transient in the baseline.
+
+Finalization designs the same policy at the same rate (`Pipeline.finalize` builds each
+`Recording` and calls `designFilters`), and `Recording.withProcessed` checks
+`sameSettings` before adopting a trace filtered elsewhere. Both live and finalized paths
+therefore run the same chain at the same rate, which is why what the operator watches and
+what a `Block` reports cannot disagree.
 
 ## Usage
 
@@ -196,6 +221,9 @@ f = mabr.FilterPolicy(30, 3000, []);   % 30 Hz HP, 3 kHz LP, no notch
 
 - [[Class-Reference]] — every other class, indexed by package
 - [[mabr.data.Recording|mabr.data.Recording-Class-Reference]] — `designFilters`, `ProcessedData`
-- [[mabr.ui.AcqController|mabr.ui.AcqController-Class-Reference]] — `LiveFilter`, `filter_sweeps`
+- [[mabr.compute.Pipeline|mabr.compute.Pipeline-Class-Reference]] — `LiveFilter`, and the live and finalization filtering
+- [[mabr.ui.AcqController|mabr.ui.AcqController-Class-Reference]] — `Filters`, and `configure_pipeline`
+- [[mabr.ui.FilterDialog|mabr.ui.FilterDialog-Class-Reference]] — the editor, and its response plot
 - [[mabr.ArtifactPolicy|mabr.ArtifactPolicy-Class-Reference]] — judged on the sweeps this chain produced
+- [[Compute Workers]] — where the live filtering runs
 - [[Analyzing Your Data]] — the pipeline that filters the raw trace its own way

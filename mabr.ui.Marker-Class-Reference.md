@@ -1,7 +1,10 @@
 # `mabr.ui.Marker` Class Reference
 
 Member-by-member reference for a peak marker on a trace axes:
-[+mabr/+ui/Marker.m](https://github.com/dstolz/MABR/blob/refactor/%2Bmabr/%2Bui/Marker.m).
+[+mabr/+ui/Marker.m](https://github.com/dstolz/MABR/blob/master/%2Bmabr/%2Bui/Marker.m).
+
+Markers are what latency picks look like on screen; read [[Viewing Your Data]] first for
+how they are placed.
 
 ## Table of contents
 
@@ -35,9 +38,9 @@ classDiagram
         -isDrawn()
     }
 
-    Trace o-- Marker : Markers
-    TraceInspector o-- Marker : Markers
-    TraceOrganizer ..> Marker : redrawMarkers
+    Trace o-- Marker : Markers, rebuilt by redrawMarkers
+    TraceInspector o-- Marker : Markers, draggable
+    TraceOrganizer ..> Trace : plotAll redraws
 ```
 
 Two graphics objects, kept in sync:
@@ -78,7 +81,7 @@ sync.
 
 | Property | Meaning |
 |---|---|
-| `ID` | Assigned at construction |
+| `ID` | Assigned at construction, `fix(rand(1)*1e9)` |
 
 ### `SetAccess = private, Transient`
 
@@ -90,29 +93,39 @@ rebuilds them on load.
 
 | Method | What it does |
 |---|---|
-| `Marker(ax,x,y,txt)` | Construct and draw |
+| `Marker(ax,x,y,txt)` | Construct; draws at once when `ax` is a valid graphics handle. Pass `ax = []` to build it **undrawn** and set `Style`/`Size`/`Color` first — `draw` reads them once |
 | `draw(ax)` | (Re)create both graphics objects on `ax` |
 | `move(x,y)` | Reposition the marker **and** its label together |
 | `set.Text(str)` / `set.FontSize(n)` | Update the label in place |
-| `isDrawn()` (private) | Are both handles still valid? |
+| `isDrawn()` (private) | Is the label handle still a live graphics object? |
 | `delete()` | Remove both graphics objects |
 
-Every mutator guards on `isDrawn`, so setting a property on a marker whose axes has been
-cleared is a no-op rather than an error — which matters because
-`mabr.ui.TraceOrganizer.refresh` clears and redraws freely.
+`move`, `set.Text` and `set.FontSize` guard on `isDrawn` (a live `LabelHandle`), so
+setting a property on a marker whose axes has been cleared updates the property and
+touches no graphics rather than erroring — which matters because the organizer and the
+inspector both clear and redraw freely. `Style`, `Size` and `Color` are **not** pushed to
+an existing drawing; change them before `draw`, or `draw` again.
+
+> 💡 `mabr.ui.TraceInspector.drawMarkers` is the pattern: `Marker([],t,y,name)`, set
+> `Style` (`'v'` for a peak, `'^'` for a trough), `Color`, `Size`, then `draw(ax)` and hook
+> `ButtonDownFcn` on both handles for dragging.
 
 ## Usage
 
 ```matlab
-m = mabr.ui.Marker(ax, 1.8e-3, 0.42e-6, 'I');
-m.Color    = [0 0.5 0];
-m.FontSize = 11;
-m.move(2.1e-3, 0.38e-6);
+m = mabr.ui.Marker([], 1.8, 0.42, 'I');   % undrawn: style first
+m.Style = '^';
+m.Color = [0 0.5 0];
+m.draw(ax);
+
+m.FontSize = 11;                           % applied to the drawn label
+m.move(2.1, 0.38);
 delete(m);
 ```
 
-You rarely construct one directly — `mabr.ui.Trace.setMarkers` and
-`mabr.ui.TraceInspector` create and place them from sample indices:
+You rarely construct one directly — `mabr.ui.Trace` rebuilds its markers from sample
+indices on every redraw (`X` in ms, `Y` in display units), and `mabr.ui.TraceInspector`
+builds its own:
 
 ```matlab
 tr.setMarkers([142 178 214], {'I','II','III'});

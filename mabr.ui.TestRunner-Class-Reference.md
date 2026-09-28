@@ -1,7 +1,7 @@
 # `mabr.ui.TestRunner` Class Reference
 
 Member-by-member reference for the verification suite as a window:
-[+mabr/+ui/TestRunner.m](https://github.com/dstolz/MABR/blob/refactor/%2Bmabr/%2Bui/TestRunner.m).
+[+mabr/+ui/TestRunner.m](https://github.com/dstolz/MABR/blob/master/%2Bmabr/%2Bui/TestRunner.m).
 
 For the suite itself, read [[Verification Suite]].
 
@@ -19,7 +19,7 @@ For the suite itself, read [[Verification Suite]].
 
 ## Class diagram
 
-`$` marks a static member, `#` a private one.
+`$` marks a static member, `#` a private one (`runOne` and `guarded` are `Static, Hidden`).
 
 ```mermaid
 classDiagram
@@ -31,11 +31,16 @@ classDiagram
         #LogArea
         #SummaryLabel
         #HardwareCheck
+        #RunSelButton
+        #RunAllButton
+        #StopButton
+        #OpenButton
         #Buttons
         #Log
         #Running
         #Cancelled
         #CloseRequested
+        #SelectedRow
         #MaxLogLines$
         +TestRunner()
         +delete()
@@ -45,8 +50,12 @@ classDiagram
         #argsFor(name)
         #onStop()
         #refreshTable()
+        #selectAll(tf)
+        #onOpenFile()
         #appendLog(txt)
+        #clearLog()
         #setBusy(busy)
+        #onClose()
         +runOne(fcn, args)$
         +guarded(fcn, args)$
         #discover()$
@@ -58,6 +67,7 @@ classDiagram
     App --> TestRunner : Help > Verification Tests
     TestRunner ..> run_all_verifications : reads the run order
     TestRunner ..> AudioSettings : loadPrefs, for the rig diagnostic
+    TestRunner ..> WindowPos : remembers its position
 ```
 
 How a row gets there, and what happens when it runs:
@@ -106,9 +116,10 @@ repository layout — so the window still works before `MABR.m` has ever run.
 
 ### Private
 
-`Table`, `LogArea`, `SummaryLabel`, `HardwareCheck`, the four buttons plus `Buttons`
-(everything disabled for the duration of a run), `Log`, `Running`, `Cancelled`,
-`CloseRequested`, `SelectedRow`.
+`Table` (columns Run · Test · Status · Time (s) · Notes), `LogArea`, `SummaryLabel`,
+`HardwareCheck`, the four buttons that need handles — `RunSelButton`, `RunAllButton`,
+`StopButton`, `OpenButton` — plus `Buttons` (everything disabled for the duration of a
+run), `Log`, `Running`, `Cancelled`, `CloseRequested`, `SelectedRow`.
 
 ### Private constants
 
@@ -121,12 +132,23 @@ repository layout — so the window still works before `MABR.m` has ever run.
 
 | Method | What it does |
 |---|---|
-| `TestRunner()` | Build and show the window |
+| `TestRunner()` | Discover the tests, build and show the window. The summary line says how many were found, or that none were (the tests folder is not on the path) |
 | `raise()` | Bring it forward — what the App's menu item does when one is already open, rather than building a second |
+| `delete()` | Remember the window's position and close it |
 | `runTests(idx)` (private) | Run the given rows |
 | `argsFor(name)` (private) | The arguments for one test — see [below](#the-one-hardware-opt-in) |
-| `runOne(fcn,args)` (static) | Run one verification with its console output captured |
-| `guarded(fcn,args)` (static) | The pass/fail contract |
+| `selectAll(tf)` / `onOpenFile()` / `clearLog()` (private) | The **All** / **None**, **Open Test File** (the selected test in the editor) and **Clear Log** buttons |
+| `onClose()` (private) | The close box: defers while a test is running — see [below](#stopping-and-closing) |
+| `[ok,msg,out] = runOne(fcn,args)` (static, hidden) | Run one verification with its console output captured |
+| `[ok,msg] = guarded(fcn,args)` (static, hidden) | The pass/fail contract |
+
+`runOne` and `guarded` are `Hidden` rather than private because `runOne` evaluates
+`guarded` through `evalc`, and that call is resolved by name.
+
+The buttons along the strip are **Run Selected** (the ticked tests, in list order),
+**Run All** (every test, ticked or not), **Stop**, **All**, **None**, **Open Test File**
+and **Clear Log**. The window's position and size are remembered under the
+[[mabr.ui.WindowPos|mabr.ui.WindowPos-Class-Reference]] key `TestRunner`.
 
 ## What "pass" means
 
@@ -158,10 +180,22 @@ is wrapped only so a capture failure cannot take the window with it.
 Everything here runs with **no audio hardware**, with exactly one deliberate exception.
 
 **"Use the rig for the timing loop-back"** re-runs `verify_timing_loopback` with
-`'Testing',false` and the device and channel mapping currently saved in prefs
-(`mabr.AudioSettings.loadPrefs`) — which is the rig diagnostic that file's own help
-describes. A diagnostic run against defaults would be measuring the wrong wiring, which is
-why `argsFor` reaches for the saved settings rather than passing nothing.
+`'Testing',false` and the device, **sample rate**, and channel mapping currently saved in
+prefs (`mabr.AudioSettings.loadPrefs`) — which is the rig diagnostic that file's own help
+describes:
+
+```matlab
+a = mabr.AudioSettings.loadPrefs();
+args = {'Testing',false,'Device',a.Device, ...
+        'SampleRate',a.SampleRate, ...
+        'PlayerChannels',a.PlayerChannels, ...
+        'RecorderChannels',a.RecorderChannels};
+```
+
+A diagnostic run against defaults would be measuring the wrong wiring, which is why
+`argsFor` reaches for the saved settings rather than passing nothing — the rate included,
+since a loop-back characterised at a rate the rig never runs at is a measurement of
+nothing. With the box unticked every test, this one included, gets no arguments.
 
 That diagnostic reports pulse recovery, latency, jitter, clock drift, and amplitude margin
 against the hard-coded 0.1 detection threshold; sweeping `'PulseRate'` finds where a device
@@ -180,8 +214,9 @@ its own engine, worker and pool, so it cannot share the rig with a schedule in f
 *between* tests, not during one.
 
 **Closing mid-run defers the teardown** rather than pulling the window out from under a
-running test: `CloseRequested` is set, the run is cancelled, and the figure is torn down
-once the current test returns.
+running test: `CloseRequested` is set, the run is cancelled, the summary line says
+*Closing once the current test finishes…*, and the figure is torn down once the current
+test returns.
 
 ## Usage
 
@@ -197,7 +232,8 @@ From the command line, the same suite without a window:
 ```matlab
 run_all_verifications
 verify_filters
-verify_timing_loopback('Testing',false, 'Device','ASIO Fireface')   % rig diagnostic
+verify_timing_loopback('Testing',false, 'Device','ASIO Fireface', ...
+                       'SampleRate',192000)                         % rig diagnostic
 ```
 
 The window is itself covered by `tests/verify_test_runner.m`, which drives it the way a

@@ -1,10 +1,11 @@
 # `mabr.ui.Notes` Class Reference
 
 Member-by-member reference for the rig notebook as a reusable GUI component:
-[+mabr/+ui/Notes.m](https://github.com/dstolz/MABR/blob/refactor/%2Bmabr/%2Bui/Notes.m).
+[+mabr/+ui/Notes.m](https://github.com/dstolz/MABR/blob/master/%2Bmabr/%2Bui/Notes.m).
 
 The store behind it is
-[[mabr.data.SessionNotes|mabr.data.SessionNotes-Class-Reference]].
+[[mabr.data.SessionNotes|mabr.data.SessionNotes-Class-Reference]]; for how the notebook is
+used during a run, read [[Running an Experiment]] first.
 
 ## Table of contents
 
@@ -37,22 +38,28 @@ classDiagram
         #LogArea
         #EntryField
         #CommitButton
+        #Button
+        #Tool
         #ContextMenu
         #StoreListener
         +Notes(store, container, ...)
         +commit()
         +addNote(text)
         +clearNotes()
+        +setTool(h)
+        +setStore(store)
         +setEditable(tf)
         +copyAll()
         +popOut()
         +show()
         +isopen()
         +close()
+        +displayedLog()
         +refresh()
         #buildPanel(container)
         #buildButton(container)
         #onLogEdited(src)
+        #onClearNotes()
         #syncButtonLabel()
         +toolbarButton(toolbar, store, ...)$
         +glyph()$
@@ -61,7 +68,7 @@ classDiagram
     Notes --> SessionNotes : Store, a shared handle
     SessionNotes ..> Notes : NotesChanged
     App --> Notes : toolbarButton
-    TraceOrganizer --> Notes : toolbarButton
+    TraceOrganizer --> Notes : own uipushtool + setTool, setStore
     Notes ..> Icon : glyph
     WindowPos ..> Notes : remembers the popped-out window
 
@@ -86,8 +93,29 @@ n = mabr.ui.Notes(store, [], 'ButtonOnly', true);      % nothing until popOut
 n = mabr.ui.Notes.toolbarButton(obj.Toolbar, store);   % a host with a toolbar
 ```
 
-`toolbarButton` is how **both** `mabr.ui.App` and `mabr.ui.TraceOrganizer` use it. It works
-on a classic figure or a `uifigure`, since `uipushtool` works on both.
+`toolbarButton` is how `mabr.ui.App` uses it. It works on a classic figure or a
+`uifigure`, since `uipushtool` works on both.
+
+`mabr.ui.TraceOrganizer` carries the same component but builds its button itself — a
+`uipushtool` drawing `Notes.glyph()`, handed to its view with `setTool` — because the
+organizer's figure (and so its toolbar) is rebuilt every time a closed organizer is shown
+again, and a view built by `toolbarButton` on each rebuild would strand the previous one.
+When the organizer adopts the running session's notebook it re-points its existing view
+with `setStore` rather than building a new one.
+
+### Constructor options
+
+`Notes(store, container, Name, Value, ...)`. With no `store` (or an empty one) the view
+builds a fresh `mabr.data.SessionNotes`.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `ButtonOnly` | `false` | Build only a button (in `container`, if one is given) that opens the window |
+| `TimeStamp` | `'auto'` | See the property |
+| `Editable` | `[]` | `[]` reads the remembered per-host state (pref `MABR`/`NotesEditable_<Name>`, default `false`) |
+| `FontSize` | `12` | |
+| `Placeholder` | `'Type a note and press Enter…'` | Entry-field hint |
+| `Name` | `'Notes'` | See the property |
 
 > 💡 **The embedded form has no size to set.** It fills whatever row the host's layout gives
 > it: a `'1x'` row gets a full-height log, a fixed 90 px row a three-line one. The log takes
@@ -112,9 +140,10 @@ on a classic figure or a `uifigure`, since `uipushtool` works on both.
 | `Store` | The `mabr.data.SessionNotes` this view is over |
 | `Editable` | Is the log unlocked? |
 | `IsButtonOnly` | |
-| `Name` | Names this view in the prefs (window position, `Editable` state) **and in each note's `Source` field**, so a log can say which window a note was typed into |
+| `Name` | `'Notes'`. Names this view in the prefs (window position `Notes_<Name>`, `Editable` state `NotesEditable_<Name>`) **and in each note's `Source` field**, so a log can say which window a note was typed into. The App passes `'Session'` |
 
-`Figure` (transient) is the popped-out window, when there is one.
+`Figure` (transient) is the popped-out window, when there is one. It is titled
+`MABR Notes — <Name>`, which is how `mabr.ui.App.bringToFront` finds it.
 
 ## Methods
 
@@ -123,11 +152,14 @@ on a classic figure or a `uifigure`, since `uipushtool` works on both.
 | `commit()` | Commit whatever is in the entry field |
 | `addNote(text)` | Add a note programmatically, stamped as this view stamps |
 | `clearNotes()` | Discard the whole log — **unconfirmed** |
-| `setEditable(tf)` | |
+| `setTool(h)` | Adopt a toolbar button the host built, so the note **count** reaches its tooltip |
+| `setStore(store)` | Re-point this view at another notebook. Ignores anything that is not a valid `SessionNotes`, and the store it already has (compared with `==`, not `isequal`). Keeps the host's button or menu handle valid |
+| `setEditable(tf)` | Lock or unlock the log, and remember the choice for this `Name` |
 | `copyAll()` | The whole log to the clipboard, for pasting into a lab notebook |
 | `popOut()` | Open (or raise) the notes in their own window |
 | `show()` / `isopen()` / `close()` | |
-| `refresh()` | Redraw the log from the store |
+| `displayedLog()` | What this view's log box is actually **showing**, as a cellstr — not the same question as what the store holds (`tests/verify_notes.m` asks it of two views on one store) |
+| `refresh()` | Redraw the log (and the button count) from the store |
 
 **A blank entry commits nothing** — it is a stray Enter, not an empty note.
 
@@ -140,14 +172,17 @@ and a programmatic caller has already decided.
 > which is exactly what happens when one of two open views is shut while the other is still
 > committing. It is called on every `NotesChanged`.
 
-Two private details worth knowing:
+Private details worth knowing:
 
 - `onLogEdited` is only reachable with **Editable** ticked (the area is read-only
   otherwise). It writes the edited text back **through the store**, so every other open view
   — and the journal — follows.
-- `syncButtonLabel` puts the note **count** on the button, so a host with no room for a log
-  still shows that there *are* notes. An empty-looking button next to a full notebook is the
-  one thing that form could get wrong.
+- `syncButtonLabel` puts the note **count** on the button (`Notes (3)…`), and on a toolbar
+  button — which has no label — in the tooltip (`Session notes — 3 so far`), so a host with
+  no room for a log still shows that there *are* notes. An empty-looking button next to a
+  full notebook is the one thing that form could get wrong.
+- `onClearNotes` (the right-click item) does nothing on an empty log and confirms with a
+  `uiconfirm` otherwise, noting that notes already written into saved files are unaffected.
 - `setPlaceholder` falls back to a tooltip: placeholder text landed on `uieditfield` in
   R2023a, and MABR still supports R2021b.
 
@@ -155,7 +190,7 @@ Two private details worth knowing:
 
 | Method | What it does |
 |---|---|
-| `toolbarButton(toolbar,store,...)` | Put a notes button on an existing toolbar and return the view it opens. Takes `Notes`' own options plus `'Color'` and `'Separator'` |
+| `[obj,tool] = toolbarButton(toolbar,store,...)` | Put a notes button on an existing toolbar and return the `ButtonOnly` view it opens, plus the `uipushtool`. Takes `Notes`' own options plus `'Color'` and `'Separator'` for the button |
 | `glyph()` | A ruled notepad with a spiral binding — 16×16 art for [[mabr.ui.Icon\|mabr.ui.Icon-Class-Reference]] |
 
 ## Many views, one store
@@ -227,5 +262,6 @@ n = mabr.ui.Notes(store, g);      % fills the row it is given
 - [[Class-Reference]] — every other class, indexed by package
 - [[mabr.data.SessionNotes|mabr.data.SessionNotes-Class-Reference]] — the store, the stamps, and what is saved
 - [[mabr.ui.App|mabr.ui.App-Class-Reference]], [[mabr.ui.TraceOrganizer|mabr.ui.TraceOrganizer-Class-Reference]] — the two hosts
+- [[Running an Experiment]]
 - [[mabr.ui.Icon|mabr.ui.Icon-Class-Reference]] — the toolbar glyph
 - [[mabr.ui.WindowPos|mabr.ui.WindowPos-Class-Reference]] — the remembered window position

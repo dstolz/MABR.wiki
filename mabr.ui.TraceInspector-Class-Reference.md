@@ -1,7 +1,9 @@
 # `mabr.ui.TraceInspector` Class Reference
 
 Member-by-member reference for the peak-picking window:
-[+mabr/+ui/TraceInspector.m](https://github.com/dstolz/MABR/blob/refactor/%2Bmabr/%2Bui/TraceInspector.m).
+[+mabr/+ui/TraceInspector.m](https://github.com/dstolz/MABR/blob/master/%2Bmabr/%2Bui/TraceInspector.m).
+
+Read [[Viewing Your Data]] first for where it sits in the workflow.
 
 ## Table of contents
 
@@ -14,6 +16,7 @@ Member-by-member reference for the peak-picking window:
 - [Placing a marker by hand](#placing-a-marker-by-hand)
 - [Nothing is written until Apply](#nothing-is-written-until-apply)
 - [Keyboard](#keyboard)
+- [Errors](#errors)
 - [Usage](#usage)
 - [See also](#see-also)
 
@@ -40,6 +43,7 @@ classDiagram
         #ApplyFcn
         #SelRow
         +TraceInspector(tr, applyFcn)
+        +delete()
         +isopen()
         +show()
         +autoDetect(idx)
@@ -58,6 +62,8 @@ classDiagram
         #detectOne(i)
         #snapToExtremum(k0, type)
         #workingY()
+        #markedWaves()
+        #copyTable()
         #seedFromTrace()
         #loadWaves()
         #saveWaves()
@@ -70,6 +76,8 @@ classDiagram
     TraceInspector --> Trace : shared handle
     TraceInspector o-- Marker : Markers
     TraceInspector ..> find_peaks : mabr.metrics.find_peaks
+    TraceInspector ..> WindowPos : key TraceInspector
+    TraceInspector ..> hideAxesToolbar : its axes
 ```
 
 The measurement cycle:
@@ -93,6 +101,14 @@ makes a level series legible — and what makes any single waveform too small to
 The inspector shows **one** trace at full size in its own units, with the organizer's
 normalization, gain, and offset all out of the way. Volts are scaled to µV for display
 (`DisplayScale` / `DisplayUnit`).
+
+It is a classic `figure` titled `MABR Trace Inspector — <trace name>`, with the wave table
+and its controls in a fixed-width panel beside one `axes`. As with every axes MABR creates,
+the interactive axes toolbar is switched off (`mabr.ui.hideAxesToolbar`, see
+[[mabr.ui functions|mabr.ui-Functions-Class-Reference]]) — the inspector has its own
+zoom (the scroll wheel) and **Fit view**. Its position and size are remembered under the
+[[mabr.ui.WindowPos|mabr.ui.WindowPos-Class-Reference]] key `TraceInspector`, and the close
+box is **Cancel**.
 
 ## Properties
 
@@ -133,7 +149,8 @@ selection colours; `PanelW` is `368` px — what the wave table needs.
 
 | Method | What it does |
 |---|---|
-| `TraceInspector(tr,applyFcn)` | Open on a trace, optionally notifying a caller on apply |
+| `TraceInspector(tr,applyFcn)` | Open on a trace, optionally notifying a caller on apply. Loads the remembered windows, seeds from the trace's markers, builds the window, and auto-detects whatever is still unplaced |
+| `delete()` | Remove the markers, window shapes and figure |
 | `isopen()` / `show()` | `show` rebuilds a closed figure — the wave table outlives it, so reopening resumes where the last pass left off |
 | `autoDetect(idx)` | Fill each enabled wave with the most prominent extremum inside its window |
 | `setWaveTime(i,tms,snap)` | Place wave *i* at time `tms` (ms) |
@@ -142,20 +159,34 @@ selection colours; `PanelW` is `368` px — what the wave table needs.
 | `enableWave(i,tf)` | A disabled row **keeps its window and its pick** but takes no part in auto-detect, the plot, or the transfer |
 | `clearWave(i)` / `clearAll()` | |
 | `addWave(name,t0,t1,type)` | Add a row beyond the default I–V |
-| `transfer()` | Write the placed waves onto the Trace. The **only** thing here that touches it |
-| `apply()` / `cancel()` / `close()` | |
-| `results()` | A `table`: Name, Latency (ms), Amplitude (in `DisplayUnit`), Type |
+| `n = transfer()` | Write the placed waves onto the Trace and fire the apply callback; returns how many were written. The **only** thing here that touches the trace |
+| `apply()` | `transfer`, persist the search windows, set `Applied`, close |
+| `cancel()` | Close with `Applied = false` and nothing written |
+| `close()` | Remember the window position and tear the figure down; the wave table survives for `show` |
+| `results()` | A `table` with variables `Wave`, `Latency_ms`, `Amplitude` (in `DisplayUnit`) and `Type`, one row per placed wave in temporal order, `VariableUnits` set |
 
-`results()` is a table so it can go straight to a file; `copyTable` puts the same thing on
-the clipboard.
+`results()` is a table so it can go straight to a file; the **Copy table** button
+(`copyTable`, private) puts the same rows on the clipboard, tab-delimited with a header
+line. A failure inside the apply callback is logged and swallowed — it redraws someone
+else's window, and must not lose the peaks just placed.
 
 ### Static
 
 | Method | What it does |
 |---|---|
 | `defaultWaves()` | ABR waves I–V with starting search windows (ms re onset) |
-| `mkWave(name,enabled,t0,t1,type)` | The **one** place a wave row is built, so every path produces the same fields in the same order and struct arrays concatenate |
-| `emptyWaves()` | |
+| `mkWave(name,enabled,t0,t1,type)` | The **one** place a wave row is built, so every path produces the same fields in the same order and struct arrays concatenate. `type` is case-insensitive and normalized to `Peak`/`Trough` |
+| `emptyWaves()` | A 0×0 wave struct with the right fields |
+
+| Default wave | Window (ms re onset) |
+|---|---|
+| I | 1.0 – 2.0 |
+| II | 1.8 – 2.8 |
+| III | 2.6 – 3.6 |
+| IV | 3.4 – 4.6 |
+| V | 4.2 – 5.6 |
+
+All five default to `Peak`.
 
 `defaultWaves` is a **rodent-rig starting point, not a claim about anyone's
 preparation** — edit them once and Apply persists them.
@@ -163,18 +194,21 @@ preparation** — edit them once and Apply persists them.
 ## The wave table
 
 Waves are rows: a name, a search window in **ms re stimulus onset**, and whether the
-feature wanted there is a Peak or a Trough.
+feature wanted there is a Peak or a Trough. The table's columns are Wave · On · Start ·
+End · Type · Lat · Amp; the first five are editable, the last two are read-outs.
 
 > 🔑 **"re onset" needs no offset.** A `Recording`'s `TimeVector` starts at the onset, so
 > the trace's own time base is already the right one.
 
-Search windows — never the picks — persist in the same `MABR` pref group on Apply. A lab
-that works at one species and one rate sets its windows once.
+Search windows — never the picks — persist in the same `MABR` pref group on Apply (pref
+`TraceInspectorWaves`). A lab that works at one species and one rate sets its windows
+once. A malformed stored row is skipped rather than discarding the set or failing to open.
 
 ## Auto-detect, and when it runs by itself
 
 `detectOne` ranks `mabr.metrics.find_peaks` by **prominence** rather than taking the first
-extremum in the window.
+extremum in the window — `find_peaks` returns them in order of occurrence, and the one
+wanted inside a hand-drawn window is the most prominent, not merely the first.
 
 A window holding no turning point at all — a monotonic flank, a peak sitting on the window
 edge — falls back to the **segment extremum**. The latency it then reports is what tells
@@ -210,8 +244,10 @@ after its window is widened.
 plus their names, and then fires the apply callback so the organizer redraws. **Cancel
 writes nothing.**
 
-Reopening on a marked trace **seeds the table from those markers**, matching by name, so a
-second pass edits the first rather than starting over.
+Reopening on a marked trace **seeds the table from those markers**, matching by name
+(case-insensitive), so a second pass edits the first rather than starting over. A marker
+whose name matches no row gets a new row with a ±0.5 ms window around it (named `P<n>` if
+it has no name).
 
 `apply()` is defensive: the trace can have been removed from the organizer while this
 window sat open, and `transfer()` says so by writing nothing.
@@ -230,6 +266,17 @@ Press <kbd>F1</kbd> for this list.
 | <kbd>c</kbd> / <kbd>f</kbd> | Clear all / fit the view |
 | <kbd>Enter</kbd> / <kbd>Esc</kbd> | Apply & close / cancel |
 | <kbd>F1</kbd> | This list |
+
+## Errors
+
+| Identifier | Raised when |
+|---|---|
+| `mabr:ui:TraceInspector:badTrace` | The constructor is given anything but a valid `mabr.ui.Trace` |
+| `mabr:ui:TraceInspector:noData` | The trace has fewer than three samples |
+| `mabr:ui:TraceInspector:badType` | `mkWave` is given a type other than Peak or Trough |
+
+The organizer checks the second case itself and refuses with a status line, so from the
+GUI it never surfaces as an error.
 
 ## Usage
 
@@ -262,5 +309,6 @@ Covered by `tests/verify_trace_inspector.m` — no hardware.
 - [[mabr.ui.TraceOrganizer|mabr.ui.TraceOrganizer-Class-Reference]] — where it is opened from
 - [[mabr.ui.Trace|mabr.ui.Trace-Class-Reference]] — `setMarkers`, and the sample-index convention
 - [[mabr.ui.Marker|mabr.ui.Marker-Class-Reference]] — what is drawn
-- `mabr.metrics.find_peaks` — [source](https://github.com/dstolz/MABR/blob/refactor/%2Bmabr/%2Bmetrics/find_peaks.m)
+- [[mabr.metrics|mabr.metrics-Class-Reference]] — `find_peaks` ([source](https://github.com/dstolz/MABR/blob/master/%2Bmabr/%2Bmetrics/find_peaks.m))
+- [[mabr.ui functions|mabr.ui-Functions-Class-Reference]] — `hideAxesToolbar`
 - [[mabr.data.Recording|mabr.data.Recording-Class-Reference]] — why `TimeVector` starts at the onset

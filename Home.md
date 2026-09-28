@@ -2,7 +2,7 @@
 
 **M**atlab **A**uditory **B**rainstem **R**esponse — a Windows-only MATLAB toolbox for presenting calibrated acoustic stimuli and acquiring auditory brainstem response (ABR) electrophysiology data.
 
-Copyright © Daniel Stolzberg, PhD (`dstolz@umd.edu`). Proprietary — see `Copyright.txt` in the repository. This wiki documents the **`refactor`** branch — the ground-up rewrite built on the `+mabr` namespace.
+Copyright © Daniel Stolzberg, PhD (`dstolz@umd.edu`). Proprietary — see `Copyright.txt` in the repository. This wiki documents the **`master`** branch: the ground-up rewrite built on the `+mabr` namespace.
 
 ![The MABR main window with its viewers](images/main-window.png)
 
@@ -24,8 +24,9 @@ The wiki has two tracks. Pick the one that matches what you are here to do:
 | 4️⃣ Build and calibrate stimuli | [[Designing Stimuli]] |
 | 5️⃣ Run for real | [[Running an Experiment]] |
 | 6️⃣ Watch and measure | [[Viewing Your Data]] |
-| 7️⃣ Analyze afterwards | [[Analyzing Your Data]] |
-| 🧪 No hardware? No recording rig? | [[Special Modes]] |
+| 📈 Plot a metric across conditions, track progress | [[Online Analysis]] |
+| 7️⃣ Analyze afterwards | [[Analyzing Your Data]] · [[Offline Analysis Classes]] |
+| 🔁 No hardware? No recording rig? | [[Special Modes]] · [[Test Mode]] |
 | 🚑 Something is wrong | [[Troubleshooting]] |
 
 ### 🛠️ I want to work on the code
@@ -37,9 +38,11 @@ The wiki has two tracks. Pick the one that matches what you are here to do:
 | 🗺️ Where everything lives, and why | [[Developer Guide]] |
 | 🏛️ The shape of the system | [[Architecture]] |
 | ⚙️ The parpool acquisition engine | [[Acquisition Engine]] |
+| 🧮 The background compute workers | [[Compute Workers]] |
 | 🔊 Stimuli: contract, stimgen bridge, scheduling | [[Stimulus Pipeline]] |
 | 💾 Recording → Block → Session → `.abr` | [[Data Model and File Formats]] |
-| 🧩 Custom stimuli, criteria, front ends | [[Extending MABR]] |
+| 🧩 Custom stimuli, strategies, criteria, front ends | [[Extending MABR]] |
+| 🔬 The `+mabr/+analysis` offline classes | [[Offline Analysis Classes]] |
 | 📘 Every class, member by member | [[Class Reference\|Class-Reference]] |
 | ✅ The hardware-free test suite | [[Verification Suite]] |
 
@@ -47,16 +50,17 @@ The wiki has two tracks. Pick the one that matches what you are here to do:
 
 ## What MABR is — and is not
 
-MABR **owns presentation and acquisition**. It decides spacing, repetition, ordering, and early-stopping; it streams the stimulus, records two channels in lock-step, extracts sweeps, and writes one file per condition.
+MABR **owns presentation and acquisition**. It decides spacing, repetition, ordering, and early stopping. It streams the stimulus, records two channels in lock-step, extracts sweeps, checks that every sweep landed where the plan put it, and writes one file per condition. While a schedule runs it shows the live traces, a metric plotted across conditions, and how far the schedule has got, and it keeps a notebook of timestamped notes that is saved with the data.
 
-MABR **does not generate or calibrate stimuli**. An external package supplies precomputed, calibrated waveforms — one entry per single presentation. [**stimgen**](https://github.com/dstolz/stimgen) is the suggested package and ships as an optional git submodule; it builds the stimuli and calibrates the rig. A built-in tone-pip bank (`mabr.stim.demoStimuli`) exists for testing and demos only.
+MABR **does not generate or calibrate stimuli**. An external package supplies precomputed, calibrated waveforms, one entry per single presentation. [**stimgen**](https://github.com/dstolz/stimgen) is the suggested package and ships as an optional git submodule; it builds the stimuli and calibrates the rig. A built-in tone-pip bank (`mabr.stim.demoStimuli`) exists for testing and demos only.
 
-MABR **does not do offline analysis** either. The `abr_analysis/` pipeline is a separate, function-based batch tool coupled to the app only through the `.abr` file format — see [[Analyzing Your Data]].
+**Offline analysis is separate from the app.** It reads the saved `.abr` files and nothing else. There are two ways to do it: the function-based `abr_analysis/` batch pipeline ([[Analyzing Your Data]]), and the object-oriented classes in `+mabr/+analysis` that reproduce its results with no extra toolboxes ([[Offline Analysis Classes]]).
 
 ## Requirements at a glance
 
 - **Windows** + MATLAB **R2021b or newer**
 - Signal Processing, Audio, DSP System, and **Parallel Computing** Toolboxes
-- An **ASIO** audio device for real recordings — but the whole program runs hardware-free in [[Testing mode|Special Modes]]
+- The **granary** logger submodule (required) and the **stimgen** submodule (optional): clone with `--recurse-submodules`
+- An **ASIO** audio device for real recordings. Without one, the whole program runs hardware-free in [[Test Mode]]
 
 Full details: [[Installation]].

@@ -2,7 +2,7 @@
 
 Member-by-member reference for the artifact criterion and what MABR does about a sweep
 that fails it:
-[+mabr/ArtifactPolicy.m](https://github.com/dstolz/MABR/blob/refactor/%2Bmabr/ArtifactPolicy.m).
+[+mabr/ArtifactPolicy.m](https://github.com/dstolz/MABR/blob/master/%2Bmabr/ArtifactPolicy.m).
 
 For the operator's view of these controls, see [[Running an Experiment]].
 
@@ -21,6 +21,8 @@ For the operator's view of these controls, see [[Running an Experiment]].
 
 ## Class diagram
 
+`$` marks a static member; `<<value>>` a value class, so `setThreshold` returns a modified copy to reassign.
+
 ```mermaid
 classDiagram
     class ArtifactPolicy {
@@ -33,6 +35,7 @@ classDiagram
         +Repeat = false
         +Threshold
         +Enabled
+        +ArtifactPolicy(mode, threshold, repeat)
         +setThreshold(t)
         +detect(D)
         +describe()
@@ -43,9 +46,10 @@ classDiagram
     }
 
     App --> ArtifactPolicy : owns and edits
-    AcqController --> ArtifactPolicy : applies at finalization
+    AcqController --> ArtifactPolicy : Artifacts, handed to the pipeline
+    Pipeline --> ArtifactPolicy : previews live, judges at finalization
     ArtifactPolicy ..> detect_artifacts : delegates the test
-    AcqController ..> Recording : writes IsArtifact
+    AcqController ..> Recording : IsArtifact, from the pipeline's flags
     AcqController ..> Schedule : appendMakeup when Repeat
 ```
 
@@ -138,15 +142,30 @@ configuration file written by an older MABR, should not stop the app from openin
 
 ## Where it is applied
 
+`mabr.ui.AcqController` owns the policy (`Artifacts`) but no longer judges a sweep
+itself: `set.Artifacts` calls `configure_pipeline`, which hands it to the controller's
+[[mabr.compute.Pipeline|mabr.compute.Pipeline-Class-Reference]] and, when compute workers
+are running, to them as `toStruct()` inside `Cmd.Configure` (each rebuilds it with
+`fromStruct`). The same bytes and the same policy in every process mean every process
+reaches the same verdict.
+
 | Site | What happens |
 |---|---|
-| `AcqController.finalize_run` | The **verdict**. Judges each sweep on the *filtered* sweeps and writes `Recording.IsArtifact` |
-| `AcqController.live_artifacts` | A **preview** only, on the sweeps `filter_sweeps` has already run the same chain over. Nothing there is recorded — re-pointing `Artifacts` just changes what the next 20 Hz tick previews |
+| `Pipeline.finalize` | The **verdict**. Builds each stimulus's `Recording`, designs the filter chain, calls `detect` on `SweepData` (the *filtered* sweeps) and maps the flags back through `ValidSweeps`, so they stay aligned with `SweepOnsets`. `AcqController.assemble_blocks` writes them into `Recording.IsArtifact` |
+| `Pipeline.step` | A **preview** only, on the live sweeps the display chain has already filtered. Nothing there is recorded — a new policy mid-run re-judges the sweeps cached so far and the live view shows the average the block will actually hold |
 | `AcqController.set.Artifacts` | Clearing `Repeat` mid-schedule calls `Schedule.dropPendingMakeup()`, withdrawing make-up runs not yet reached and refunding their budget |
+| `AcqController.assemble_blocks` | With `Repeat` set, calls `Schedule.appendMakeup` with the counts lost |
 
-With the high pass switched **off**, `live_artifacts` removes each sweep's own mean
-first: nothing else would be taking out a baseline offset, and a sweep sitting on one
-would trip a voltage threshold on the offset alone.
+With the high pass switched **off**, the live preview removes each sweep's own mean first:
+nothing else would be taking out a baseline offset, and a sweep sitting on one would trip
+a voltage threshold on the offset alone.
+
+> ⚠️ **Thresholds are referred to the electrodes once an amplifier gain is set.**
+> `mabr.compute.Pipeline` divides the recorded signal by
+> `mabr.AudioSettings.recordingGain()` before anything is filtered or judged, so with
+> `AmplifierGain = 1000` a 100 mV threshold means 100 mV *at the electrodes* — 100 V at
+> the converter, which nothing will ever reach. Lower the thresholds accordingly when you
+> set a gain. See [[mabr.AudioSettings|mabr.AudioSettings-Class-Reference]].
 
 ## Usage
 
@@ -170,5 +189,7 @@ mabr.ArtifactPolicy.savePrefs(p);     % remember for next session
 - [[mabr.FilterPolicy|mabr.FilterPolicy-Class-Reference]] — the chain the sweeps are judged *through*
 - [[mabr.data.Recording|mabr.data.Recording-Class-Reference]] — `IsArtifact`, `CleanSweepData`, and the `ValidSweeps` mapping
 - [[mabr.stim.Schedule|mabr.stim.Schedule-Class-Reference]] — `appendMakeup`, `MakeupLimit`, `dropPendingMakeup`
-- [[mabr.ui.AcqController|mabr.ui.AcqController-Class-Reference]] — where the verdict is reached
+- [[mabr.compute.Pipeline|mabr.compute.Pipeline-Class-Reference]] — where the verdict and the live preview are computed
+- [[mabr.ui.AcqController|mabr.ui.AcqController-Class-Reference]] — owns the policy, applies `Repeat`
+- [[mabr.AudioSettings|mabr.AudioSettings-Class-Reference]] — `AmplifierGain`, which decides what a volt here is measured at
 - [[Running an Experiment]], [[Data Model and File Formats]]

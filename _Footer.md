@@ -1,1 +1,1 @@
-MABR — Matlab Auditory Brainstem Response · Copyright © Daniel Stolzberg, PhD · Proprietary (see `Copyright.txt`) · This wiki documents the **`refactor`** branch · [Report an issue](https://github.com/dstolz/MABR/issues)
+MABR — Matlab Auditory Brainstem Response · Copyright © Daniel Stolzberg, PhD · Proprietary (see `Copyright.txt`) · This wiki documents the **`master`** branch · [Report an issue](https://github.com/dstolz/MABR/issues)
