@@ -10,7 +10,7 @@ That makes it a check, not only a way to run MABR without hardware. It answers t
 
 Turn it on in **Settings ▸ Audio Device (ASIO)…** with the checkbox at the top of the dialog, **Test Mode — copy the stimulus into the acquisition buffer**. It is **on by default** on a fresh install, so a new user can run the whole program at a desk. The **What Test Mode proves** link beside the checkbox opens this page.
 
-![The audio settings dialog, Test Mode at the top](images/audio-settings.png)
+![The audio settings dialog with Test Mode on: the device controls greyed](images/audio-settings-testmode.png)
 
 ---
 

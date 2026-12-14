@@ -26,7 +26,7 @@ For rigs where **another system does the recording**, or none does. Playback and
 
 What changes, visibly and deliberately:
 
-![The main window under stimulation only](images/main-window-stimulation-only.png)
+![The main window under stimulation only](images/main-window-stimonly.png)
 
 - The **entire Acquisition panel greys out** and retitles itself `Acquisition — n/a (STIMULATION ONLY)`: no advance criterion (nothing to watch), no artifact threshold (no sweep to judge), no filters (`n/a — nothing is recorded`). The panel greys the moment you press **Commit** in the audio dialog, so you see the consequence while you can still undo it.
 - The toolbar's live plot and online analysis buttons grey out too; there is nothing for them to show.

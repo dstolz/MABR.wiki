@@ -10,7 +10,7 @@ Neither window writes anything. Both are views over data the acquisition already
 
 Open it with the **three-rising-points** toolbar button, or with **Analysis…** at the end of the live plot's control strip.
 
-![The online analysis window: RMS against level, one line per frequency](images/metric-plot.png)
+![The online analysis window: RMS against level, one line per frequency](images/online-analysis.png)
 
 ### One metric per window, as many windows as you like
 

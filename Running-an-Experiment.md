@@ -111,7 +111,7 @@ See [[Verification Suite]] for what it measures.
 
 The first two are described in [[Online Analysis]].
 
-![An online analysis window](images/metric-plot.png)
+![An online analysis window](images/online-analysis.png)
 
 With **Settings ▸ Background compute workers** on (the default), the live signal processing and the online analysis run on two extra parallel-pool workers, so opening more windows does not slow the live plot down. If the pool cannot hold them, MABR says so and does the work in the main window instead; nothing about the data changes. See [[Compute Workers]].
 
