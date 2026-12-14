@@ -57,7 +57,13 @@ to = mabr.ui.TraceOrganizer();
 to.addBlock(block); to.show();
 ```
 
-## From files to thresholds: two routes 🧭
+## From files to thresholds 🧭
+
+**Most work goes through the Analysis App.** Type `MABRAnalysis` (or use **File ▸ Offline Analysis…** in MABR), open the study folder, and the window takes you from labelling timepoints through thresholds, peaks and study plots to tidy tables for R. Everything it does is one of the classes below, and **File ▸ Export Analysis Script…** writes the script that reproduces it. See [[The Analysis App|Analysis-App]].
+
+![The Analysis App on the Series tab](images/analysis-series.png)
+
+For scripts there are two routes:
 
 Both routes read the same `.abr` files, rely on the same filename convention, and never need the acquisition app or any audio hardware:
 

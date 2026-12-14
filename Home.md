@@ -25,7 +25,7 @@ The wiki has two tracks. Pick the one that matches what you are here to do:
 | 5️⃣ Run for real | [[Running an Experiment]] |
 | 6️⃣ Watch and measure | [[Viewing Your Data]] |
 | 📈 Plot a metric across conditions, track progress | [[Online Analysis]] |
-| 7️⃣ Analyze afterwards | [[Analyzing Your Data]] · [[Offline Analysis Classes]] |
+| 7️⃣ Analyze afterwards | [[The Analysis App\|Analysis-App]] (`MABRAnalysis`) · [[Analyzing Your Data]] · [[Offline Analysis Classes]] |
 | 🔁 No hardware? No recording rig? | [[Special Modes]] · [[Test Mode]] |
 | 🚑 Something is wrong | [[Troubleshooting]] |
 
@@ -42,7 +42,7 @@ The wiki has two tracks. Pick the one that matches what you are here to do:
 | 🔊 Stimuli: contract, stimgen bridge, scheduling | [[Stimulus Pipeline]] |
 | 💾 Recording → Block → Session → `.abr` | [[Data Model and File Formats]] |
 | 🧩 Custom stimuli, strategies, criteria, front ends | [[Extending MABR]] |
-| 🔬 The `+mabr/+analysis` offline classes | [[Offline Analysis Classes]] |
+| 🔬 The `+mabr/+analysis` offline classes | [[Offline Analysis Classes]] · [[Analysis App Internals\|Analysis-App-Internals]] |
 | 📘 Every class, member by member | [[Class Reference\|Class-Reference]] |
 | ✅ The hardware-free test suite | [[Verification Suite]] |
 
@@ -54,7 +54,7 @@ MABR **owns presentation and acquisition**. It decides spacing, repetition, orde
 
 MABR **does not generate or calibrate stimuli**. An external package supplies precomputed, calibrated waveforms, one entry per single presentation. [**stimgen**](https://github.com/dstolz/stimgen) is the suggested package and ships as an optional git submodule; it builds the stimuli and calibrates the rig. A built-in tone-pip bank (`mabr.stim.demoStimuli`) exists for testing and demos only.
 
-**Offline analysis is separate from the app.** It reads the saved `.abr` files and nothing else. There are two ways to do it: the function-based `abr_analysis/` batch pipeline ([[Analyzing Your Data]]), and the object-oriented classes in `+mabr/+analysis` that reproduce its results with no extra toolboxes ([[Offline Analysis Classes]]).
+**Offline analysis is separate from the app.** It reads the saved `.abr` files and nothing else. The **Analysis App** (`MABRAnalysis`, or File ▸ Offline Analysis… in MABR) is a window for the whole of it — label, analyse, review thresholds and peaks, compare a study, export for R ([[The Analysis App|Analysis-App]]). Underneath, and for scripts, there are two ways to do it: the function-based `abr_analysis/` batch pipeline ([[Analyzing Your Data]]), and the object-oriented classes in `+mabr/+analysis` that reproduce its results with no extra toolboxes ([[Offline Analysis Classes]]).
 
 ## Requirements at a glance
 
